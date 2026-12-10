@@ -18,7 +18,7 @@ License: licenses/pycryptodome-LICENSE.rst
 Authors: licenses/pycryptodome-AUTHORS.rst
 
 TGConvertor — MIT (exact installed release is recorded in runtime-lock.json)
-Source: https://github.com/nazar220160/TGConvertor
+Source: https://github.com/junqingyongyuanbusi/TGConvertor
 License: licenses/tgconvertor-LICENSE
 
 OpenTele2 1.2.1 — MIT

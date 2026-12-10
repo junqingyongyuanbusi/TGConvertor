@@ -8,7 +8,7 @@ body:
       value: |
         English and Russian reports are welcome. Please check existing issues first.
         Use synthetic data only: never include real sessions, auth keys, API hashes or passcodes.
-        For a vulnerability, use [private reporting](https://github.com/nazar220160/TGConvertor/security/advisories/new).
+        For a vulnerability, use [private reporting](https://github.com/junqingyongyuanbusi/TGConvertor/security/advisories/new).
   - type: dropdown
     id: interface
     attributes:

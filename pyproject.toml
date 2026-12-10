@@ -39,10 +39,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/nazar220160/TGConvertor"
-Repository = "https://github.com/nazar220160/TGConvertor"
-Issues = "https://github.com/nazar220160/TGConvertor/issues"
-Changelog = "https://github.com/nazar220160/TGConvertor/blob/master/CHANGELOG.md"
+Homepage = "https://github.com/junqingyongyuanbusi/TGConvertor"
+Repository = "https://github.com/junqingyongyuanbusi/TGConvertor"
+Issues = "https://github.com/junqingyongyuanbusi/TGConvertor/issues"
+Changelog = "https://github.com/junqingyongyuanbusi/TGConvertor/blob/master/CHANGELOG.md"
 
 [project.scripts]
 tgconvertor = "TGConvertor.__main__:main"

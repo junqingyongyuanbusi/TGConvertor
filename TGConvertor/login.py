@@ -283,10 +283,16 @@ async def login_account(
     output: str | Path,
     password: str | None = None,
     prompt_password: Callable[[], str] | None = None,
+    on_status: Callable[[str, str], None] | None = None,
     timeout: float = 180.0,
     interval: float = 3.0,
 ) -> Path:
     """Log in one number and save its authorization as a new Telethon .session file."""
+
+    def emit(stage: str, message: str) -> None:
+        if on_status is not None:
+            on_status(stage, message)
+
     path = Path(output)
     if path.exists() or path.is_symlink():
         raise FileExistsError(f"Output already exists: {path}")
@@ -303,14 +309,18 @@ async def login_account(
         receive_updates=False,
     )
     try:
+        emit("connecting", "Connecting to Telegram")
         await client.connect()
+        emit("sending_code", "Requesting login code")
         sent = await client.send_code_request(phone)
         length = getattr(sent.type, "length", None) or DEFAULT_CODE_LENGTH
         seen: set[str] = set()
         for attempt in range(CODE_ATTEMPTS):
+            emit("waiting_code", f"Waiting for login code ({attempt + 1}/{CODE_ATTEMPTS})")
             login_code = await fetch_code(
                 code_url, length=length, seen=seen, timeout=timeout, interval=interval
             )
+            emit("signing_in", "Submitting login code")
             try:
                 await client.sign_in(
                     phone=phone, code=login_code.code, phone_code_hash=sent.phone_code_hash
@@ -322,6 +332,7 @@ async def login_account(
                 seen.add(login_code.code)
                 if attempt + 1 == CODE_ATTEMPTS:
                     raise ValidationError("Telegram rejected every retrieved login code") from None
+                emit("code_retry", "Code rejected or expired, retrying")
                 continue
             except telethon.errors.SessionPasswordNeededError:
                 supplied = (
@@ -334,11 +345,13 @@ async def login_account(
                         "Two-step verification is enabled; pass --password or set "
                         "TGCONVERTOR_2FA_PASSWORD"
                     ) from None
+                emit("verifying_2fa", "Verifying two-step verification password")
                 try:
                     await client.sign_in(password=supplied)
                 except telethon.errors.PasswordHashInvalidError:
                     raise ValidationError("Two-step verification password was rejected") from None
             break
+        emit("saving", "Saving .session file")
         session = SessionManager.from_telethon_string(client.session.save(), api=api)
         await session.to_telethon_file(path)
     finally:

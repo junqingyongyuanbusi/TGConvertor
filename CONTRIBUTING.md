@@ -2,7 +2,7 @@
 
 ## Questions, bugs and pull requests
 
-Ask usage questions in [Discussions](https://github.com/nazar220160/TGConvertor/discussions). Use the [issue forms](https://github.com/nazar220160/TGConvertor/issues/new/choose) for bugs and feature requests; include package/Python versions, the conversion direction and a synthetic reproduction. For vulnerabilities, follow [SECURITY.md](SECURITY.md).
+Ask usage questions in [Discussions](https://github.com/junqingyongyuanbusi/TGConvertor/discussions). Use the [issue forms](https://github.com/junqingyongyuanbusi/TGConvertor/issues/new/choose) for bugs and feature requests; include package/Python versions, the conversion direction and a synthetic reproduction. For vulnerabilities, follow [SECURITY.md](SECURITY.md).
 
 Before a pull request, check existing issues and discuss substantial API or format changes. Keep changes focused, document user-visible behavior, and test the affected conversion paths. The pull request template asks for a short explanation and the checks you actually ran. Never include real session files, session strings, passcodes or API hashes in examples, attachments or logs.
 
@@ -74,7 +74,7 @@ Requests run sequentially, with a short pause. Explicit Telegram FloodWait respo
 ## Publishing
 
 1. Update `project.version` in `pyproject.toml`, the custom `APIData.app_version` default if relevant, and the changelog. Run all local checks and inspect CI.
-2. Keep the existing repository/environment `PYPI_TOKEN` secret for compatibility, **or** configure [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) and then remove the token. The Trusted Publisher must identify owner `nazar220160`, repository `TGConvertor`, workflow `publish.yml`, and environment `pypi`.
+2. Keep the existing repository/environment `PYPI_TOKEN` secret for compatibility, **or** configure [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) and then remove the token. The Trusted Publisher must identify owner `junqingyongyuanbusi`, repository `TGConvertor`, workflow `publish.yml`, and environment `pypi`.
 3. Tag the reviewed commit with exactly `v<project.version>`, for example `v0.3.0`, and push that tag.
 4. `publish.yml` runs the entire check workflow, verifies tag/version equality, downloads the tested distributions, and publishes them to PyPI. If `PYPI_TOKEN` is present, the token path is used; otherwise the job uses OIDC Trusted Publishing with attestations.
 5. Only after PyPI succeeds, the workflow creates the GitHub release with notes from the changelog and the same wheel/sdist assets.

@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sys
+import webbrowser
 from enum import Enum
 from pathlib import Path
 from typing import Annotated
@@ -17,6 +18,7 @@ from .converter import convert as convert_session
 from .converter import load_session
 from .exceptions import MissingDependencyError, ValidationError
 from .login import login_account, parse_accounts, session_name
+from .web_server import build_status_payload, create_server
 
 console = Console(stderr=True, markup=False)
 app = typer.Typer(
@@ -264,6 +266,64 @@ def login(
     if failed:
         console.print(f"{failed} of {len(targets)} accounts failed")
         raise typer.Exit(1)
+
+
+@app.command("web")
+def web(
+    host: Annotated[str, typer.Option("--host", help="Bind address (loopback recommended).")] = (
+        "127.0.0.1"
+    ),
+    port: Annotated[
+        int, typer.Option("--port", "-p", min=1, max=65535, help="Port to listen on.")
+    ] = (8765),
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Directory for saved .session files.")
+    ] = DEFAULT_LOGIN_OUTPUT,
+    static_dir: Annotated[
+        Path | None,
+        typer.Option("--static-dir", help="Built web frontend directory (defaults to web/dist)."),
+    ] = None,
+    no_open: Annotated[
+        bool, typer.Option("--no-open", help="Do not automatically open the browser.")
+    ] = False,
+):
+    """Serve the web workspace locally with phone-number login support (network)."""
+    try:
+        server = create_server(
+            host=host,
+            port=port,
+            static_dir=static_dir,
+            output_dir=output,
+            env_file=LOCAL_ENV_FILE,
+        )
+    except (ValueError, OSError) as exc:
+        console.print(f"Error: {exc}")
+        raise typer.Exit(1) from None
+
+    actual_host, actual_port = server.server_address[:2]
+    display_host = "127.0.0.1" if actual_host in ("0.0.0.0", "") else actual_host
+    url = f"http://{display_host}:{actual_port}/"
+    status = build_status_payload(output_dir=output, env_file=LOCAL_ENV_FILE)
+    api_info = status["configuredApi"]
+    console.print(f"TGConvertor web workspace running at {url}")
+    console.print(f"Sessions output directory: {output.resolve()}")
+    if isinstance(api_info, dict) and api_info.get("apiId"):
+        console.print(f"Default API ID: {api_info['apiId']} ({api_info['source']})")
+    elif status.get("apiConfigError"):
+        console.print(f"Warning: {status['apiConfigError']}")
+    if not status.get("telethonInstalled"):
+        console.print(
+            'Warning: Telethon is not installed; install with: pip install "tgconvertor[telethon]"'
+        )
+    console.print("Press Ctrl+C to stop.")
+    if not no_open:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        console.print("\nStopped.")
+    finally:
+        server.server_close()
 
 
 @app.command()
