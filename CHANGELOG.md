@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- CLI reads `TGCONVERTOR_API_ID`, `TGCONVERTOR_API_HASH` and `TGCONVERTOR_2FA_PASSWORD` from a `.env` file in the current directory when they are not set in the environment; real environment variables take precedence.
+- `tgconvertor login` phone-number authorization: reads `phone----code-url`, `phone | 2fa-password | code-url` or `phone | code-url` entries, obtains Telegram's login code from the endpoint, submits the code and the two-step verification password, and writes new Telethon `.session` files. URLs with a `#token` fragment use the service's JSON start/status API; URLs with `type` and `apikey` parameters use its `/api/code` API and reuse a returned `2fa` value; other URLs are polled with GET. Requires the `telethon` extra. Existing files are never overwritten and a failed number does not stop the batch. The same flow is available as `login_account()` in `TGConvertor.login`.
+
 ## 0.3.0 — 2026-10-03
 
 ### Added

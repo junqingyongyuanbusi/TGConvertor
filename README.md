@@ -36,7 +36,7 @@ python -m pip install --upgrade tgconvertor
 The base package converts Telethon, GramJS and Pyrogram/Kurigram files and strings without either client installed. Install extras only for the features you need:
 
 ```bash
-python -m pip install --upgrade 'tgconvertor[telethon]'  # Telethon client / network validation
+python -m pip install --upgrade 'tgconvertor[telethon]'  # Telethon client / network validation / phone login
 python -m pip install --upgrade 'tgconvertor[kurigram]'  # Kurigram client
 python -m pip install --upgrade 'tgconvertor[pyrogram]'  # Legacy Pyrogram 2 client
 python -m pip install --upgrade 'tgconvertor[tdata]'     # tdata via OpenTele2 (no PyQt5)
@@ -135,6 +135,29 @@ tgconvertor convert ./desktop/tdata -f tdata -t telethon --account-index 1 -o se
 The main account is selected by default. For directories protected by a local passcode, set `TGCONVERTOR_TDATA_PASSCODE` for input and `TGCONVERTOR_OUTPUT_PASSCODE` for output. These are **local Desktop passcodes**, not your Telegram two-step verification password. The current adapter supports ASCII passcodes.
 
 Export to tdata requires the real user ID and a production user account; bots and Telegram test-server sessions are rejected. Each export uses a fresh local encryption key. Converting a Telethon source to tdata also requires `--user-id`.
+
+### Phone number login (network)
+
+Install the `telethon` extra. Each line of a UTF-8 accounts file contains a phone number, the optional two-step verification password, and an HTTP(S) endpoint that returns received login codes. Two line formats are accepted:
+
+```text
+# Batch password from --password / TGCONVERTOR_2FA_PASSWORD
++15550000001----https://sms.example.com/api?token=one
+
+# Per-account two-step password
++15550000002 | 123123 | https://sms.example.com/#token-two
+
+# Password returned by the code service
++15550000003 | https://sms.example.com/index.html?type=107&apikey=key
+```
+
+A URL with a `#fragment` token (for example `https://mytgapi.top/#...`) is queried through that service's JSON start/status API. A URL with `type` and `apikey` query parameters (for example `https://tgapi.susubot.com/index.html?type=107&apikey=...`) is queried through `/api/code`, and a `2fa` value returned with the code is used automatically. Any other URL is polled with GET and the code is extracted from the response text. The code and password are submitted, then a new Telethon `.session` file named after the phone digits is written.
+
+```bash
+TGCONVERTOR_2FA_PASSWORD='secret' tgconvertor login accounts.txt -o sessions
+```
+
+Blank lines and `#` comments are ignored. A per-account password overrides `--password` / `TGCONVERTOR_2FA_PASSWORD`; without a password, the CLI prompts for every account that needs one. Existing `.session` files are never overwritten, and a failed number does not stop the remaining batch. Set `TGCONVERTOR_API_ID` and `TGCONVERTOR_API_HASH` to use your own Telegram application credentials, or put them together with `TGCONVERTOR_2FA_PASSWORD` in a `.env` file in the current directory; real environment variables take precedence over `.env`. The same flow is available from Python: `await login_account(...)` in `TGConvertor.login`. Only use phone numbers you own or are authorized to manage.
 
 ## Python API
 

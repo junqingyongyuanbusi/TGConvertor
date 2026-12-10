@@ -15,7 +15,8 @@ from . import __version__
 from .api import API, APIData
 from .converter import convert as convert_session
 from .converter import load_session
-from .exceptions import ValidationError
+from .exceptions import MissingDependencyError, ValidationError
+from .login import login_account, parse_accounts, session_name
 
 console = Console(stderr=True, markup=False)
 app = typer.Typer(
@@ -47,6 +48,15 @@ class APIType(str, Enum):
     MACOS = "macos"
 
 
+DEFAULT_LOGIN_OUTPUT = Path("sessions")
+LOCAL_ENV_FILE = Path(".env")
+LOCAL_ENV_KEYS = (
+    "TGCONVERTOR_API_ID",
+    "TGCONVERTOR_API_HASH",
+    "TGCONVERTOR_2FA_PASSWORD",
+)
+
+
 def get_api_type(api: APIType) -> APIData:
     return {
         APIType.DESKTOP: API.TelegramDesktop,
@@ -56,12 +66,36 @@ def get_api_type(api: APIType) -> APIData:
     }[api]
 
 
+def _local_env() -> dict[str, str]:
+    """Read supported settings from a .env file in the current directory."""
+    try:
+        lines = LOCAL_ENV_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    values = {}
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, _, value = line.partition("=")
+        name = name.strip().removeprefix("export ").strip()
+        if name in LOCAL_ENV_KEYS:
+            value = value.strip().strip("'\"")
+            if value:
+                values[name] = value
+    return values
+
+
 def _configured_api(api: APIType) -> APIData:
-    api_id, api_hash = os.getenv("TGCONVERTOR_API_ID"), os.getenv("TGCONVERTOR_API_HASH")
+    local = _local_env()
+    api_id = os.getenv("TGCONVERTOR_API_ID") or local.get("TGCONVERTOR_API_ID")
+    api_hash = os.getenv("TGCONVERTOR_API_HASH") or local.get("TGCONVERTOR_API_HASH")
     if api_id is None and api_hash is None:
         return get_api_type(api)
     if not api_id or not api_hash:
-        raise ValidationError("Set both TGCONVERTOR_API_ID and TGCONVERTOR_API_HASH")
+        raise ValidationError(
+            "Set both TGCONVERTOR_API_ID and TGCONVERTOR_API_HASH (environment or .env)"
+        )
     try:
         return APIData(api_id=int(api_id), api_hash=api_hash)
     except ValueError:
@@ -148,6 +182,88 @@ def convert(
     except (ValueError, OSError, ImportError) as exc:
         console.print(f"Error: {exc}")
         raise typer.Exit(1) from None
+
+
+@app.command()
+def login(
+    accounts: Annotated[
+        Path,
+        typer.Argument(help="UTF-8 file with 'phone----url' or 'phone | 2fa | url' lines."),
+    ],
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Directory for new .session files.")
+    ] = DEFAULT_LOGIN_OUTPUT,
+    password: Annotated[
+        str | None,
+        typer.Option(
+            "--password",
+            "-p",
+            envvar="TGCONVERTOR_2FA_PASSWORD",
+            help="Two-step verification password for the batch; prompted when omitted.",
+        ),
+    ] = None,
+    api_type: Annotated[
+        APIType, typer.Option("--api", "-a", help="Compatibility API preset.")
+    ] = APIType.DESKTOP,
+    timeout: Annotated[
+        float, typer.Option("--timeout", min=1, help="Seconds to wait for each login code.")
+    ] = 180.0,
+    interval: Annotated[
+        float, typer.Option("--interval", min=0.1, help="Seconds between code API checks.")
+    ] = 3.0,
+):
+    """Log in through the SMS code API, then save Telethon .session files (network)."""
+    password = password or _local_env().get("TGCONVERTOR_2FA_PASSWORD")
+    try:
+        entries = parse_accounts(accounts.read_text(encoding="utf-8"))
+        api = _configured_api(api_type)
+        output.mkdir(parents=True, exist_ok=True)
+        targets, paths = [], set()
+        for phone, url, account_password in entries:
+            path = output / session_name(phone)
+            if path in paths:
+                raise ValidationError(f"Duplicate phone number in accounts file: {phone}")
+            if path.exists() or path.is_symlink():
+                raise ValidationError(f"Output already exists: {path}")
+            paths.add(path)
+            targets.append((phone, url, path, account_password))
+    except (ValueError, OSError) as exc:
+        console.print(f"Error: {exc}")
+        raise typer.Exit(1) from None
+
+    async def run():
+        failed = 0
+        for phone, url, path, account_password in targets:
+            try:
+                saved = await login_account(
+                    phone,
+                    url,
+                    api=api,
+                    output=path,
+                    password=account_password or password,
+                    prompt_password=lambda phone=phone: typer.prompt(
+                        f"2FA password for {phone}", hide_input=True
+                    ),
+                    timeout=timeout,
+                    interval=interval,
+                )
+            except MissingDependencyError:
+                raise
+            except Exception as exc:
+                failed += 1
+                console.print(f"Failed {phone}: {exc}")
+            else:
+                console.print(f"Saved {saved}")
+        return failed
+
+    try:
+        failed = asyncio.run(run())
+    except MissingDependencyError as exc:
+        console.print(f"Error: {exc}")
+        raise typer.Exit(1) from None
+    if failed:
+        console.print(f"{failed} of {len(targets)} accounts failed")
+        raise typer.Exit(1)
 
 
 @app.command()
