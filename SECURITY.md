@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Security fixes target the latest stable release on [PyPI](https://pypi.org/project/tgconvertor/) and the current [web panel](https://nazar220160.github.io/TGConvertor/). Older releases may require an upgrade; there is no separate long-term support branch.
+Security fixes target the latest stable release on [PyPI](https://pypi.org/project/tgconvertor/) and the current [web panel](https://junqingyongyuanbusi.github.io/TGConvertor/). Older releases may require an upgrade; there is no separate long-term support branch.
 
 ## Private reports
 
-Use [GitHub private vulnerability reporting](https://github.com/nazar220160/TGConvertor/security/advisories/new) to report a vulnerability to the maintainer. Do not post vulnerability details in public issues or discussions before coordinated disclosure.
+Use [GitHub private vulnerability reporting](https://github.com/junqingyongyuanbusi/TGConvertor/security/advisories/new) to report a vulnerability to the maintainer. Do not post vulnerability details in public issues or discussions before coordinated disclosure.
 
 Include the affected version, API/CLI/panel entry point, expected impact and reproducible steps using synthetic data. Useful examples include unsafe archive extraction, unexpected network requests, disclosure of session data or unintended modification of source files. Reports are reviewed by the maintainer; no fixed response deadline is promised.
 

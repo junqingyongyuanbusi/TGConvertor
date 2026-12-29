@@ -1,6 +1,6 @@
 # Browser workspace
 
-**[Open the free web panel](https://nazar220160.github.io/TGConvertor/)**.
+**[Open the free web panel](https://junqingyongyuanbusi.github.io/TGConvertor/)**.
 
 The panel runs the published TGConvertor package pinned in `runtime-lock.json` in a Python 3.14 WebAssembly worker. It supports Telethon files/strings, GramJS strings/UTF-8 text files, Pyrogram and Kurigram SQLite files and their shared string format, and Telegram Desktop tdata ZIP archives with or without a local passcode. Russian and English interfaces, source inspection, synthetic demo sessions, string masking, downloads, account selection and custom API credentials are included.
 

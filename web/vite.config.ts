@@ -13,6 +13,14 @@ export default defineConfig(({ command }) => ({
           },
         ]
       : [],
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.TGCONVERTOR_WEB_API || 'http://127.0.0.1:8765',
+        changeOrigin: false,
+      },
+    },
+  },
   build: { target: 'es2022', sourcemap: false },
   worker: { format: 'es' },
 }));
