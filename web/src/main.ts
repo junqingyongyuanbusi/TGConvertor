@@ -1,4 +1,5 @@
 import './style.css';
+import { isDesktop, saveDownload } from './desktop';
 import { registerOffline, type OfflineState } from './pwa';
 
 type Language = 'en' | 'ru';
@@ -117,6 +118,7 @@ const copy = {
     github: 'View source',
     support: 'Supported: Telethon 1.x · Pyrogram 2 · Kurigram 2 · GramJS 2 · Desktop tdata',
     clipboardError: 'Clipboard access is unavailable. Download the string instead.',
+    downloadError: 'Could not save the file.',
     encrypted: 'Local passcode protected',
     plain: 'No local passcode',
     metadataHint: 'Metadata is read locally and never sent to Telegram.',
@@ -228,6 +230,7 @@ const copy = {
     github: 'Исходный код',
     support: 'Поддержка: Telethon 1.x · Pyrogram 2 · Kurigram 2 · GramJS 2 · Desktop tdata',
     clipboardError: 'Буфер обмена недоступен. Скачайте строку в файл.',
+    downloadError: 'Не удалось сохранить файл.',
     encrypted: 'С локальным паролем',
     plain: 'Без локального пароля',
     metadataHint: 'Метаданные читаются локально, без запросов к Telegram.',
@@ -368,6 +371,7 @@ const offlineUpdates = registerOffline(
       'api-id',
       'api-hash',
     ].some(value),
+  isDesktop(),
 );
 $('apply-update').addEventListener('click', () => {
   if (!busy) offlineUpdates.applyUpdate();
@@ -730,6 +734,18 @@ $('copy').addEventListener('click', async () => {
     $('copy').textContent = t('copied');
   } catch {
     showError(t('clipboardError'));
+  }
+});
+$('download').addEventListener('click', async (event) => {
+  if (!isDesktop() || !result) return;
+  event.preventDefault();
+  try {
+    const bytes = result.bytes
+      ? new Uint8Array(result.bytes)
+      : new TextEncoder().encode(result.sessionString! + '\n');
+    await saveDownload(result.filename!, bytes);
+  } catch (error) {
+    showError(t('downloadError') + (import.meta.env.DEV ? ` ${String(error)}` : ''));
   }
 });
 $('language').addEventListener('click', () => {

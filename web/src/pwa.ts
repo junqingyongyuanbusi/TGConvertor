@@ -3,7 +3,13 @@ export type OfflineState = 'saving' | 'ready' | 'error' | 'unsupported';
 export function registerOffline(
   onState: (state: OfflineState, update: boolean) => void,
   canReload: () => boolean,
+  desktop = false,
 ) {
+  if (desktop) {
+    // A packaged shell already ships every asset locally; its webview has no service worker.
+    onState('ready', false);
+    return { applyUpdate() {}, check() {} };
+  }
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD) {
     onState('unsupported', false);
     return { applyUpdate() {}, check() {} };

@@ -1,0 +1,10 @@
+{
+  "name": "tgconvertor-desktop",
+  "private": true,
+  "scripts": {
+    "desktop:build": "tauri build --target aarch64-apple-darwin"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

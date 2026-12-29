@@ -1,0 +1,19 @@
+[package]
+name = "tgconvertor"
+version = "0.3.0"
+description = "Offline Telegram session converter"
+license = "MIT"
+repository = "https://github.com/nazar220160/TGConvertor"
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "tgconvertor_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-dialog = "2"
