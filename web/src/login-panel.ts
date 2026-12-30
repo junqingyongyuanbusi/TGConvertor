@@ -1,4 +1,5 @@
 import type { TranslationKey } from './i18n';
+import { isDesktop, saveDownload, saveRemote } from './desktop';
 
 export type ServerStatus = {
   ok: boolean;
@@ -81,6 +82,8 @@ export type LoginPanelOptions = {
   icon: (name: string, size?: number) => string;
   onSendToConverter: (file: File) => void;
   onStateChange: () => void;
+  /** Base URL for the local login API (desktop sidecar); empty means same-origin `./api`. */
+  apiBase?: () => Promise<string | null>;
 };
 
 export type LoginPanelController = {
@@ -301,6 +304,14 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
   let batchSavedFiles: string[] = [];
   let batchMeta: { apiId: number; apiSource: string; outputDir: string } | null = null;
   let savedSessions: SavedSession[] = [];
+  let apiBase: string | null = null;
+  const api = (path: string) => `${apiBase ?? '.'}${path}`;
+  async function resolveApiBase(force = false): Promise<string | null> {
+    if (!force && apiBase) return apiBase;
+    const resolved = (await options.apiBase?.()) ?? null;
+    apiBase = resolved ? resolved.replace(/\/$/, '') : null;
+    return apiBase;
+  }
 
   function sourceLabel(source: string): string {
     const map: Record<string, TranslationKey> = {
@@ -497,9 +508,16 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
       if (row.state === 'saved' || row.state === 'exists') {
         const dl = document.createElement('a');
         dl.className = 'secondary-button mini-button';
-        dl.href = `./api/sessions/${encodeURIComponent(row.filename)}`;
+        dl.href = api(`/api/sessions/${encodeURIComponent(row.filename)}`);
         dl.download = row.filename;
         dl.textContent = t('loginDownloadOne');
+        dl.addEventListener('click', (event) => {
+          if (!isDesktop()) return;
+          event.preventDefault();
+          void saveRemote(row.filename, dl.href).catch((error) =>
+            showError(error instanceof Error ? error.message : 'Download failed'),
+          );
+        });
 
         const convertBtn = document.createElement('button');
         convertBtn.className = 'secondary-button mini-button';
@@ -538,9 +556,16 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
 
       const dl = document.createElement('a');
       dl.className = 'secondary-button mini-button';
-      dl.href = `./api/sessions/${encodeURIComponent(file.name)}`;
+      dl.href = api(`/api/sessions/${encodeURIComponent(file.name)}`);
       dl.download = file.name;
       dl.textContent = t('loginDownloadOne');
+      dl.addEventListener('click', (event) => {
+        if (!isDesktop()) return;
+        event.preventDefault();
+        void saveRemote(file.name, dl.href).catch((error) =>
+          showError(error instanceof Error ? error.message : 'Download failed'),
+        );
+      });
 
       const convertBtn = document.createElement('button');
       convertBtn.className = 'secondary-button mini-button';
@@ -557,7 +582,7 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
 
   async function loadIntoConverter(filename: string) {
     try {
-      const response = await fetch(`./api/sessions/${encodeURIComponent(filename)}`, {
+      const response = await fetch(api(`/api/sessions/${encodeURIComponent(filename)}`), {
         cache: 'no-store',
       });
       if (!response.ok) throw Error(`HTTP ${response.status}`);
@@ -572,7 +597,7 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
   async function downloadZip(files?: string[]) {
     showError('');
     try {
-      const response = await fetch('./api/sessions/zip', {
+      const response = await fetch(api('/api/sessions/zip'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(files && files.length ? { files } : {}),
@@ -581,11 +606,16 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
         const data = await response.json().catch(() => ({}));
         throw Error(data.error || `HTTP ${response.status}`);
       }
+      const name = files && files.length ? 'tg-sessions-batch.zip' : 'tg-sessions-all.zip';
+      if (isDesktop()) {
+        await saveDownload(name, new Uint8Array(await response.arrayBuffer()));
+        return;
+      }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = files && files.length ? 'tg-sessions-batch.zip' : 'tg-sessions-all.zip';
+      link.download = name;
       document.body.append(link);
       link.click();
       link.remove();
@@ -598,7 +628,7 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
   async function fetchSavedSessions() {
     if (backendState !== 'ready') return;
     try {
-      const response = await fetch('./api/sessions', { cache: 'no-store' });
+      const response = await fetch(api('/api/sessions'), { cache: 'no-store' });
       if (!response.ok) return;
       const data = await response.json();
       savedSessions = Array.isArray(data.files) ? data.files : [];
@@ -612,7 +642,8 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
     backendState = 'checking';
     renderBackendStatus();
     try {
-      const response = await fetch('./api/status', { cache: 'no-store' });
+      await resolveApiBase(true);
+      const response = await fetch(api('/api/status'), { cache: 'no-store' });
       const contentType = response.headers.get('content-type') || '';
       if (!response.ok || !contentType.includes('application/json')) {
         throw Error('unavailable');
@@ -718,7 +749,8 @@ export function initLoginPanel(options: LoginPanelOptions): LoginPanelController
     updateControls();
 
     try {
-      const response = await fetch('./api/login', {
+      await resolveApiBase();
+      const response = await fetch(api('/api/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,

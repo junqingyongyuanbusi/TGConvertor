@@ -157,8 +157,54 @@ def test_is_allowed_origin():
     assert is_allowed_origin(None, "127.0.0.1:8765")
     assert is_allowed_origin("http://127.0.0.1:8765", "127.0.0.1:8765")
     assert is_allowed_origin("http://localhost:5173", "127.0.0.1:8765")
+    assert is_allowed_origin("tauri://localhost", "127.0.0.1:8765")
+    assert is_allowed_origin("http://tauri.localhost", "127.0.0.1:8765")
     assert not is_allowed_origin("https://evil.example", "127.0.0.1:8765")
     assert not is_allowed_origin("javascript:alert(1)", "127.0.0.1:8765")
+    assert not is_allowed_origin("tauri://evil.example", "127.0.0.1:8765")
+
+
+def test_tauri_shell_can_preflight_and_read_api(tmp_path):
+    static = tmp_path / "dist"
+    static.mkdir()
+    (static / "index.html").write_text("<html></html>", encoding="utf-8")
+    out = tmp_path / "sessions"
+    env_file = tmp_path / ".env"
+
+    # Preflight from the packaged Tauri origin is accepted with CORS headers.
+    status, headers, _ = _dispatch_http(
+        b"OPTIONS /api/status HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n"
+        b"Origin: tauri://localhost\r\nAccess-Control-Request-Method: GET\r\n"
+        b"Access-Control-Request-Headers: content-type\r\n\r\n",
+        static_dir=static,
+        output_dir=out,
+        env_file=env_file,
+    )
+    assert status == 204
+    assert headers["access-control-allow-origin"] == "tauri://localhost"
+    assert "GET" in headers["access-control-allow-methods"]
+
+    # Cross-site fetch from the shell is allowed, with the response readable.
+    status, headers, body = _dispatch_http(
+        b"GET /api/status HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n"
+        b"Origin: tauri://localhost\r\nSec-Fetch-Site: cross-site\r\n\r\n",
+        static_dir=static,
+        output_dir=out,
+        env_file=env_file,
+    )
+    assert status == 200
+    assert headers["access-control-allow-origin"] == "tauri://localhost"
+    assert json.loads(body)["mode"] == "local-server"
+
+    # Other origins still cannot preflight.
+    status, _, _ = _dispatch_http(
+        b"OPTIONS /api/status HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n"
+        b"Origin: https://evil.example\r\nAccess-Control-Request-Method: GET\r\n\r\n",
+        static_dir=static,
+        output_dir=out,
+        env_file=env_file,
+    )
+    assert status == 403
 
 
 def test_status_payload_never_leaks_secrets(tmp_path):

@@ -1,5 +1,5 @@
 import './style.css';
-import { isDesktop, saveDownload } from './desktop';
+import { isDesktop, loginServerBase, saveDownload } from './desktop';
 import { copy, type Language, type TranslationKey } from './i18n';
 import { initLoginPanel, renderLoginSection, type LoginPanelController } from './login-panel';
 import { registerOffline, type OfflineState } from './pwa';
@@ -159,6 +159,7 @@ loginPanel = initLoginPanel({
   onStateChange: () => {
     if (loginPanel) showOfflineState();
   },
+  apiBase: isDesktop() ? loginServerBase : undefined,
 });
 
 function setView(view: View) {

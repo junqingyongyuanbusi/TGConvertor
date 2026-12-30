@@ -483,9 +483,21 @@ def build_status_payload(*, output_dir: Path, env_file: Path = Path(".env")) -> 
     }
 
 
+_TAURI_ORIGINS = frozenset(
+    {"tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"}
+)
+
+
+def is_tauri_origin(origin: str | None) -> bool:
+    """The packaged desktop shell serves its page from a custom Tauri origin."""
+    return bool(origin) and origin.strip().lower().rstrip("/") in _TAURI_ORIGINS
+
+
 def is_allowed_origin(origin: str | None, host_header: str | None) -> bool:
-    """Allow same-origin requests and local loopback dev servers; block external sites."""
+    """Allow same-origin, loopback dev servers and the packaged Tauri shell."""
     if not origin:
+        return True
+    if is_tauri_origin(origin):
         return True
     parsed = urllib.parse.urlsplit(origin)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -552,9 +564,33 @@ class WebRequestHandler(BaseHTTPRequestHandler):
         if extra_headers:
             for key, value in extra_headers.items():
                 self.send_header(key, value)
+        self._cors_headers()
         self.end_headers()
         if not head_only and body:
             self.wfile.write(body)
+        self.close_connection = True
+
+    def _cors_headers(self) -> None:
+        """Allow the packaged Tauri shell (different origin) to read responses."""
+        origin = (self.headers.get("Origin") or "").strip()
+        if is_tauri_origin(origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        if not self._check_origin():
+            return
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self._cors_headers()
+        if is_tauri_origin(self.headers.get("Origin")):
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header(
+                "Access-Control-Allow-Headers", self.headers.get("Access-Control-Request-Headers") or "Content-Type"
+            )
+            self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.send_header("Connection", "close")
+        self.end_headers()
         self.close_connection = True
 
     def _send_json(self, status: int, data: object) -> None:
@@ -586,11 +622,12 @@ class WebRequestHandler(BaseHTTPRequestHandler):
         return data
 
     def _check_origin(self) -> bool:
+        origin = self.headers.get("Origin")
         sec_fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
-        if sec_fetch_site == "cross-site":
+        if sec_fetch_site == "cross-site" and not is_tauri_origin(origin):
             self._send_json(HTTPStatus.FORBIDDEN, {"error": "Cross-site requests are not allowed"})
             return False
-        if not is_allowed_origin(self.headers.get("Origin"), self.headers.get("Host")):
+        if not is_allowed_origin(origin, self.headers.get("Host")):
             self._send_json(
                 HTTPStatus.FORBIDDEN, {"error": "Cross-origin requests are not allowed"}
             )
